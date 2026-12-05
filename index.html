@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>無接觸防偷窺智慧螢幕測試</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; background: #f4f4f9; margin: 0; padding: 15px; }
+    #video-box { width: 160px; height: 120px; border-radius: 8px; transform: scaleX(-1); border: 2px solid #333; }
+    .screen { max-width: 500px; margin: 15px auto; padding: 20px; background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); position: relative; }
+    .btn-group { display: flex; gap: 15px; margin-top: 20px; }
+    .btn { flex: 1; padding: 40px 10px; background: #e0e0e0; border-radius: 10px; font-size: 18px; font-weight: bold; }
+    .active { background: #00c853; color: white; }
+    #alert-mask { display: none; position: absolute; inset: 0; background: #d32f2f; color: white; border-radius: 12px; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
+  </style>
+</head>
+<body>
+  <video id="video-box" playsinline></video>
+  <div class="screen">
+    <div id="alert-mask">
+      <h2>⚠️ 偵測到偷窺者！</h2>
+      <p>畫面出現第二張臉，機密個資已自動隱藏</p>
+    </div>
+    <p><strong>機密資料：</strong>帳號 A123***789 | 餘額 $58,400</p>
+    <div class="btn-group">
+      <div id="btn-left" class="btn">👈 看左邊<br>選項 A</div>
+      <div id="btn-right" class="btn">看右邊 👉<br>選項 B</div>
+    </div>
+    <p id="status" style="margin-top: 20px; color: #555;">狀態：啟動鏡頭中...</p>
+    <p id="result" style="font-weight: bold; color: #d84315;">閉眼 0.4 秒確認操作</p>
+  </div>
+
+  <script>
+    const videoElement = document.getElementById('video-box');
+    const alertMask = document.getElementById('alert-mask');
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const statusText = document.getElementById('status');
+    const resultText = document.getElementById('result');
+
+    let selected = "NONE";
+    let blinkStart = 0;
+
+    function dist(p1, p2) {
+      return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    }
+
+    const faceMesh = new FaceMesh({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}` });
+    faceMesh.setOptions({ maxNumFaces: 3, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+
+    faceMesh.onResults((results) => {
+      const faces = results.multiFaceLandmarks;
+      if (!faces || faces.length === 0) {
+        alertMask.style.display = "none";
+        statusText.innerText = "狀態：未偵測到使用者";
+        return;
+      }
+      if (faces.length > 1) {
+        alertMask.style.display = "flex"; // 偵測到第二張臉，啟動防偷窺遮罩
+        return;
+      }
+      alertMask.style.display = "none";
+      const lm = faces[0];
+
+      // 判斷視線左右（因手機前鏡頭鏡像，方向與螢幕一致）
+      const irisX = lm[468].x;
+      const ratio = (irisX - lm[33].x) / (lm[133].x - lm[33].x + 1e-6);
+
+      btnLeft.classList.remove("active");
+      btnRight.classList.remove("active");
+
+      if (ratio > 0.58) {
+        selected = "選項 A";
+        btnLeft.classList.add("active");
+      } else if (ratio < 0.42) {
+        selected = "選項 B";
+        btnRight.classList.add("active");
+      } else {
+        selected = "中間（無選擇）";
+      }
+      statusText.innerText = `目前視線：${selected}`;
+
+      // 判斷閉眼 0.4 秒確認
+      const ear = dist(lm[159], lm[145]) / (dist(lm[33], lm[133]) + 1e-6);
+      if (ear < 0.18) {
+        if (blinkStart === 0) blinkStart = Date.now();
+        else if (Date.now() - blinkStart > 400 && selected !== "中間（無選擇）") {
+          resultText.innerText = `✅ 已確認執行：${selected}`;
+        }
+      } else {
+        blinkStart = 0;
+      }
+    });
+
+    const camera = new Camera(videoElement, {
+      onFrame: async () => { await faceMesh.send({ image: videoElement }); },
+      width: 640, height: 480, facingMode: "user"
+    });
+    camera.start();
+  </script>
+</body>
+</html>
