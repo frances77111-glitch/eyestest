@@ -1,313 +1,238 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
+<!doctype html>
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>個人化瞳孔/眼周資安防護系統 v3</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>個人專屬生物辨識閘門 v4</title>
+  <!-- MediaPipe 只負責臉部追蹤／人數／眼部定位，不是 Face ID 或虹膜身分辨識。 -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f1115; color: #fff; margin: 0; padding: 16px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; transition: background 0.15s; }
-    
-    /* 微光活體測試閃爍特效 */
-    body.flash-challenge { background: #ffffff !important; }
-
-    .cam-header { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 460px; background: #1a1d24; padding: 10px 14px; border-radius: 12px; margin-bottom: 14px; border: 1px solid #2c313c; }
-    #video-box { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; transform: scaleX(-1); border: 2px solid #00e676; background: #000; }
-    .cam-info { flex: 1; }
-    .cam-info h4 { margin: 0 0 4px 0; font-size: 13px; color: #9aa0a6; }
-    #status-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; background: #333; color: #fff; }
-
-    .screen { width: 100%; max-width: 460px; background: #1a1d24; border-radius: 16px; padding: 22px; position: relative; overflow: hidden; border: 1px solid #2c313c; box-shadow: 0 12px 32px rgba(0,0,0,0.6); }
-    
-    /* 註冊與控制按鈕區 */
-    .enroll-panel { background: #222630; padding: 14px; border-radius: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; border: 1px dashed #4a5568; }
-    .btn-enroll { background: #2979ff; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
-    .btn-enroll:active { background: #1565c0; }
-
-    /* 機密內容區 */
-    .secret-box { background: #252932; padding: 18px; border-radius: 12px; margin: 14px 0; transition: filter 0.2s ease; border: 1px solid #383e4c; }
-    .blurred { filter: blur(15px); user-select: none; pointer-events: none; }
-    .secret-label { font-size: 12px; color: #9aa0a6; margin-bottom: 4px; }
-    .secret-value { font-size: 20px; font-weight: bold; color: #00e676; margin-bottom: 12px; }
-    .secret-value:last-child { margin-bottom: 0; color: #fff; font-size: 16px; }
-
-    .progress-wrapper { margin-top: 16px; }
-    .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: #bbb; margin-bottom: 6px; }
-    .progress-bar-bg { width: 100%; height: 10px; background: #2c313c; border-radius: 5px; overflow: hidden; }
-    #progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #2979ff, #00e676); transition: width 0.1s linear; }
-
-    /* 資安警報遮罩（偷窺 / 非本人） */
-    #alert-mask { display: none; position: absolute; inset: 0; background: rgba(211, 47, 47, 0.96); color: white; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 24px; z-index: 10; }
-    #alert-mask h2 { margin: 0 0 8px 0; font-size: 20px; }
-    #alert-mask p { margin: 0; font-size: 14px; line-height: 1.5; color: #ffcdd2; }
-
-    .guide { max-width: 460px; font-size: 12px; color: #9aa0a6; line-height: 1.6; margin-top: 14px; background: #16181d; padding: 12px 16px; border-radius: 10px; }
+    *{box-sizing:border-box} body{margin:0;padding:16px;min-height:100vh;background:#0f1115;color:#f5f7fa;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;flex-direction:column;gap:14px}
+    .cam-header,.screen,.guide{width:100%;max-width:520px}.cam-header{display:flex;align-items:center;gap:12px;background:#1a1d24;border:1px solid #303744;border-radius:14px;padding:12px}
+    #video-box{width:104px;height:78px;object-fit:cover;transform:scaleX(-1);background:#000;border:2px solid #607d8b;border-radius:10px}.cam-info{min-width:0;flex:1}.cam-info h3{font-size:14px;margin:0 0 7px}.muted{color:#aab3c2;font-size:12px;line-height:1.55}
+    #status-badge{display:inline-block;border-radius:99px;background:#374151;padding:5px 10px;font-size:12px;font-weight:700}
+    .screen{position:relative;overflow:hidden;background:#1a1d24;border:1px solid #303744;border-radius:16px;padding:20px;box-shadow:0 12px 32px #0007}
+    .enroll-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#222936;border:1px dashed #536174;border-radius:12px;padding:13px;margin-bottom:16px}
+    button{border:0;border-radius:9px;padding:10px 13px;background:#2563eb;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#374151}.danger{background:#991b1b}
+    .secret-box{background:#252c37;border:1px solid #3a4555;border-radius:12px;padding:18px;margin:14px 0}.secret-box.locked{filter:blur(7px);user-select:none}.secret-value{font-size:16px;font-weight:700;color:#cbd5e1}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}.check{background:#202733;border:1px solid #354152;border-radius:10px;padding:10px}.check b{display:block;font-size:12px;margin-bottom:5px}.check span{font-size:11px;color:#aab3c2}
+    .progress{height:9px;background:#303846;border-radius:20px;overflow:hidden;margin-top:8px}.progress>div{height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#10b981);transition:width .2s}
+    #alert-mask{display:none;position:absolute;inset:0;z-index:5;background:#991b1bee;align-items:center;justify-content:center;text-align:center;padding:24px;flex-direction:column}#alert-mask.show{display:flex}#alert-mask h2{margin:0 0 8px}#alert-mask p{line-height:1.6;margin:0}
+    .guide{background:#171b22;border-radius:12px;padding:14px;color:#aab3c2;font-size:12px;line-height:1.7}.guide strong{color:#e5e7eb}.warn{color:#fbbf24}.good{color:#34d399}.bad{color:#f87171}
   </style>
 </head>
 <body>
-
-  <div class="cam-header">
-    <video id="video-box" playsinline></video>
+  <header class="cam-header">
+    <video id="video-box" autoplay muted playsinline></video>
     <div class="cam-info">
-      <h4>個人化生物特徵閘門 (相似度：<span id="sim-score">--</span>)</h4>
-      <span id="status-badge">啟動鏡頭中...</span>
+      <h3>個人專屬生物辨識閘門 v4</h3>
+      <span id="status-badge">等待啟動相機</span>
+      <div class="muted" id="camera-note">前置鏡頭｜只做追蹤，不代表已完成身分辨識</div>
     </div>
-  </div>
+  </header>
 
-  <div class="screen">
-    <div id="alert-mask">
-      <div style="font-size: 44px; margin-bottom: 8px;">🚨</div>
-      <h2 id="alert-title">資安警報！</h2>
-      <p id="alert-desc">偵測到異常存取，資料已上鎖</p>
+  <main class="screen">
+    <div id="alert-mask" role="alert"><div style="font-size:40px">🔒</div><h2 id="alert-title">資料已鎖定</h2><p id="alert-desc">所有必要驗證完成前，不會提供受保護資料。</p></div>
+    <section class="enroll-panel">
+      <div><b id="enroll-status">尚未完成安全註冊</b><div class="muted">生物辨識模型未接妥前，註冊與解鎖均停用</div></div>
+      <button id="enroll-btn" disabled>註冊本人</button>
+    </section>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>個人高機密資料</b><b id="lock-icon" class="warn">🔒 鎖定中</b></div>
+    <!-- 不放真實密碼、金鑰或帳戶資料在前端 HTML。應由伺服器在授權後提供。 -->
+    <section id="secret-content" class="secret-box locked" aria-hidden="true">
+      <div class="muted">受保護資源</div><div class="secret-value">尚未連接安全資料服務</div>
+      <div class="muted" style="margin-top:8px">此區僅為介面示意，不包含真實憑證或個資。</div>
+    </section>
+    <div class="muted" id="step-hint">請先啟動相機。安全辨識引擎未完成整合，系統將維持鎖定。</div>
+    <div class="progress"><div id="progress-fill"></div></div>
+    <div class="muted" id="progress-label">必要驗證：0 / 4</div>
+    <section class="grid" aria-live="polite">
+      <div class="check"><b>① 臉部身分（Face Embedding）</b><span id="face-state">尚未驗證</span></div>
+      <div class="check"><b>② 左眼虹膜紋理</b><span id="left-iris-state">尚未驗證</span></div>
+      <div class="check"><b>③ 右眼虹膜紋理</b><span id="right-iris-state">尚未驗證</span></div>
+      <div class="check"><b>④ 活體／防重播</b><span id="live-state">尚未驗證</span></div>
+    </section>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px">
+      <button id="start-btn">啟動前置鏡頭</button>
+      <button id="lock-btn" class="secondary">立即上鎖</button>
     </div>
+  </main>
 
-    <!-- 個人化註冊控制區 -->
-    <div class="enroll-panel">
-      <div>
-        <div style="font-size: 13px; font-weight: bold;" id="enroll-status">尚未綁定個人特徵</div>
-        <div style="font-size: 11px; color: #9aa0a6;">資料僅加密存於本機，不上傳雲端</div>
-      </div>
-      <button class="btn-enroll" onclick="enrollOwner()">📸 註冊本人特徵</button>
-    </div>
+  <aside class="guide">
+    <strong>重要技術限制與安全設計</strong><br>
+    1. 手機一般前置 RGB 鏡頭 + MediaPipe Face Mesh 無法提供可依賴的虹膜紋理身分驗證，也不能把虹膜定位點當成虹膜密碼。<br>
+    2. 本版保留原本網頁介面、前置鏡頭、多人偵測與即時上鎖；但 Face Embedding、左右虹膜辨識及抗重播活體引擎必須另外整合。未接妥時一律拒絕解鎖。<br>
+    3. 需要由可信任的原生 App／後端整合模型、裝置金鑰與授權服務。高安全性虹膜通常需要支援近紅外線的專用感測器；多數手機前鏡頭不具備此能力。<br>
+    4. 不要把真實密碼、金融金鑰或授權資料寫在 HTML、JavaScript 或 localStorage。前端模糊效果不是存取控制。
+  </aside>
 
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-      <span style="font-weight: bold; font-size: 15px;">個人高機密金融憑證</span>
-      <span id="lock-icon" style="font-size: 13px; color: #ff9800;">🔒 鎖定中</span>
-    </div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('video-box');
+const state = { stream:null, mesh:null, camera:null, faceCount:0, enrolled:false, busy:false, locked:true, lastFrame:0 };
+const REQUIRED = ['face','leftIris','rightIris','liveness'];
 
-    <div id="secret-content" class="secret-box blurred">
-      <div class="secret-label">數位憑證金鑰狀態</div>
-      <div class="secret-value">已授權 (TW-FIDO-99482)</div>
-      <div class="secret-label">綁定帳戶餘額</div>
-      <div class="secret-value">NT$ 128,500</div>
-    </div>
+function setStatus(message, color='#374151') {
+  $('status-badge').textContent = message;
+  $('status-badge').style.background = color;
+}
+function lock(reason='驗證未完成，資料維持鎖定。') {
+  state.locked = true;
+  $('secret-content').classList.add('locked');
+  $('secret-content').setAttribute('aria-hidden','true');
+  $('lock-icon').textContent = '🔒 鎖定中';
+  $('lock-icon').className = 'warn';
+  $('alert-title').textContent = '資料已鎖定';
+  $('alert-desc').textContent = reason;
+  $('alert-mask').classList.add('show');
+}
+function resetChecks(message='尚未驗證') {
+  $('face-state').textContent = message;
+  $('left-iris-state').textContent = message;
+  $('right-iris-state').textContent = message;
+  $('live-state').textContent = message;
+  $('progress-fill').style.width = '0%';
+  $('progress-label').textContent = '必要驗證：0 / 4';
+}
+function setCheck(id, ok, detail='') {
+  $(id).textContent = ok ? `通過${detail ? '｜'+detail : ''}` : `未通過${detail ? '｜'+detail : ''}`;
+  $(id).className = ok ? 'good' : 'bad';
+}
+function engineAvailable() {
+  const e = window.BiometricEngines;
+  return !!(e && typeof e.enroll === 'function' && typeof e.verify === 'function');
+}
 
-    <div class="progress-wrapper">
-      <div class="progress-label">
-        <span id="gaze-hint">請先點擊上方「註冊本人特徵」</span>
-        <span id="progress-percent">0%</span>
-      </div>
-      <div class="progress-bar-bg">
-        <div id="progress-fill"></div>
-      </div>
-    </div>
-  </div>
+// 模型整合契約（必須由經驗證的原生／伺服器端模組提供）：
+// window.BiometricEngines.enroll({ video, faceLandmarks })
+//   -> { enrolled:true, templateHandle:string }
+// window.BiometricEngines.verify({ video, faceLandmarks, templateHandle })
+//   -> { face:{verified:boolean}, leftIris:{verified:boolean,quality:number},
+//        rightIris:{verified:boolean,quality:number}, liveness:{verified:boolean,attackDetected:boolean} }
+// 不可用 Face Mesh 幾何比例、虹膜 landmark 或自行製造的百分比替代以上模型輸出。
 
-  <div class="guide">
-    <strong>🛡️ 資安攻防實測步驟：</strong><br>
-    1. <strong>綁定本人：</strong>本人看著鏡頭，按下「註冊本人特徵」（只儲存眼周比例向量，不存照片）。<br>
-    2. <strong>防冒用測試：</strong>拿手機給朋友看，或拿你的照片對著鏡頭，系統會立刻跳出紅色警報「非本人特徵 / 活體驗證失敗」。<br>
-    3. <strong>防偷窺測試：</strong>解鎖後請朋友湊過來一起看，系統秒速偵測雙人並上鎖。
-  </div>
+async function enrollOwner() {
+  if (!engineAvailable()) {
+    lock('安全模型尚未整合：目前不能註冊真實臉部或虹膜模板。');
+    alert('目前只有 Face Mesh 追蹤，尚未安裝真正的 Face Embedding、左右虹膜辨識及活體模型。為避免把追蹤結果誤當成密碼，註冊功能暫停。');
+    return;
+  }
+  if (!state.faceCount || !state.mesh) return alert('請先讓相機穩定偵測到一張臉。');
+  if (state.faceCount !== 1) return alert('註冊時必須只出現一張臉。');
+  if (state.busy) return;
+  state.busy = true;
+  $('enroll-btn').disabled = true;
+  try {
+    const result = await window.BiometricEngines.enroll({video, faceLandmarks:state.mesh});
+    if (!result || result.enrolled !== true || !result.templateHandle) throw new Error('模型未回傳有效註冊結果');
+    // templateHandle 應是伺服器／安全硬體中的不透明識別碼，不是原始生物特徵資料。
+    state.templateHandle = result.templateHandle;
+    state.enrolled = true;
+    $('enroll-status').textContent = '已由外部安全引擎註冊';
+    setStatus('註冊完成，等待驗證','#166534');
+    lock('註冊完成；尚未完成四項即時驗證。');
+  } catch (err) {
+    lock('註冊失敗：' + (err.message || '未知錯誤'));
+    setStatus('註冊失敗','#991b1b');
+  } finally {
+    state.busy = false;
+    $('enroll-btn').disabled = !(engineAvailable() && !state.enrolled);
+  }
+}
 
-  <script>
-    const videoElement = document.getElementById('video-box');
-    const alertMask = document.getElementById('alert-mask');
-    const alertTitle = document.getElementById('alert-title');
-    const alertDesc = document.getElementById('alert-desc');
-    const secretContent = document.getElementById('secret-content');
-    const statusBadge = document.getElementById('status-badge');
-    const simScoreText = document.getElementById('sim-score');
-    const enrollStatus = document.getElementById('enroll-status');
-    const lockIcon = document.getElementById('lock-icon');
-    const gazeHint = document.getElementById('gaze-hint');
-    const progressFill = document.getElementById('progress-fill');
-    const progressPercent = document.getElementById('progress-percent');
-
-    let currentFeatures = null;
-    let ownerTemplate = JSON.parse(localStorage.getItem('owner_biometric_vector')) || null;
-    let focusScore = 0;
-    let lastTime = Date.now();
-    let baselineIrisSize = 0;
-    let livenessPassed = false;
-
-    if (ownerTemplate) {
-      enrollStatus.innerText = "✅ 已綁定本人特徵向量";
-      enrollStatus.style.color = "#00e676";
+async function verifyAll() {
+  if (!state.enrolled || !engineAvailable() || state.busy || state.faceCount !== 1) return;
+  state.busy = true;
+  try {
+    const r = await window.BiometricEngines.verify({video, faceLandmarks:state.mesh, templateHandle:state.templateHandle});
+    const checks = {
+      face: !!r?.face?.verified,
+      leftIris: !!r?.leftIris?.verified && Number(r?.leftIris?.quality) >= 0.8,
+      rightIris: !!r?.rightIris?.verified && Number(r?.rightIris?.quality) >= 0.8,
+      liveness: !!r?.liveness?.verified && r?.liveness?.attackDetected !== true
+    };
+    setCheck('face-state', checks.face);
+    setCheck('left-iris-state', checks.leftIris, `品質 ${Number(r?.leftIris?.quality || 0).toFixed(2)}`);
+    setCheck('right-iris-state', checks.rightIris, `品質 ${Number(r?.rightIris?.quality || 0).toFixed(2)}`);
+    setCheck('live-state', checks.liveness);
+    const passed = REQUIRED.filter(k => checks[k]).length;
+    $('progress-fill').style.width = `${passed/4*100}%`;
+    $('progress-label').textContent = `必要驗證：${passed} / 4`;
+    if (passed === 4) {
+      // 即使生物驗證通過，仍須由後端／WebAuthn／裝置金鑰完成授權，前端不可自行解密或顯示秘密。
+      lock('生物驗證通過；等待伺服器端安全金鑰授權。此網頁示範不直接解鎖機密資料。');
+      setStatus('生物驗證通過｜等待安全授權','#166534');
+    } else {
+      lock('至少一項必要驗證未通過，拒絕存取。');
+      setStatus(`驗證未完成 ${passed}/4`,'#92400e');
     }
+  } catch (err) {
+    resetChecks('模型錯誤／未回傳');
+    lock('辨識服務異常，依安全原則拒絕存取。');
+    setStatus('辨識服務錯誤','#991b1b');
+  } finally { state.busy = false; }
+}
 
-    function dist3D(p1, p2) {
-      return Math.hypot(p1.x - p2.x, p1.y - p2.y, (p1.z - p2.z) * 0.5);
-    }
+async function onResults(results) {
+  const faces = results.multiFaceLandmarks || [];
+  state.faceCount = faces.length;
+  state.mesh = faces.length === 1 ? faces[0] : null;
+  if (faces.length === 0) {
+    resetChecks('未偵測到臉部');
+    lock('未偵測到使用者，已立即上鎖。');
+    setStatus('未偵測到臉部','#4b5563');
+    return;
+  }
+  if (faces.length > 1) {
+    resetChecks('偵測到多人');
+    lock('偵測到多張臉，拒絕存取。');
+    setStatus('多人偵測｜安全鎖定','#991b1b');
+    return;
+  }
+  if (!engineAvailable()) {
+    lock('目前僅完成臉部追蹤；真正臉部身分、雙眼虹膜及抗重播活體模型尚未整合。');
+    setStatus('追蹤正常｜辨識引擎未整合','#92400e');
+    $('enroll-btn').disabled = true;
+    $('step-hint').textContent = '攝影機已偵測到一張臉，但不能由 Face Mesh 推斷本人身分或虹膜紋理。';
+    return;
+  }
+  $('enroll-btn').disabled = !(engineAvailable() && !state.enrolled);
+  $('alert-mask').classList.remove('show');
+  if (state.enrolled) await verifyAll();
+  else setStatus('相機正常｜請註冊本人','#1d4ed8');
+}
 
-    // 萃取「眼周與臉部幾何比例特徵向量」（不隨距離遠近改變的比例特徵）
-    function extractBiometricVector(lm) {
-      const eyeSpan = dist3D(lm[33], lm[263]) + 1e-6; // 兩眼外眼角基準距離（歸一化分母）
-      return [
-        dist3D(lm[133], lm[362]) / eyeSpan, // 內眼角距比例
-        dist3D(lm[33], lm[133]) / eyeSpan,  // 左眼寬度比例
-        dist3D(lm[362], lm[263]) / eyeSpan, // 右眼寬度比例
-        dist3D(lm[159], lm[145]) / eyeSpan, // 左眼睜開高度比例
-        dist3D(lm[386], lm[374]) / eyeSpan, // 右眼睜開高度比例
-        dist3D(lm[1], lm[168]) / eyeSpan,   // 鼻梁長度比例
-        dist3D(lm[1], lm[133]) / eyeSpan,   // 鼻尖到左眼內角比例
-        dist3D(lm[1], lm[362]) / eyeSpan,   // 鼻尖到右眼內角比例
-        dist3D(lm[70], lm[300]) / eyeSpan,  // 眉間寬度比例
-        dist3D(lm[152], lm[1]) / eyeSpan    // 鼻尖到下巴比例
-      ];
-    }
-
-    // 計算兩組特徵向量的相似度 (0 ~ 100%)
-    function calculateSimilarity(v1, v2) {
-      let diffSum = 0;
-      for (let i = 0; i < v1.length; i++) {
-        diffSum += Math.abs(v1[i] - v2[i]) / (v1[i] + 1e-6);
-      }
-      const avgError = diffSum / v1.length;
-      return Math.max(0, Math.min(100, (1 - avgError * 2.2) * 100));
-    }
-
-    // 點擊註冊按鈕：將當下特徵加上差分隱私微噪聲後存入本機
-    function enrollOwner() {
-      if (!currentFeatures) {
-        alert("鏡頭尚未偵測到您的臉部，請正對鏡頭後再按一次！");
-        return;
-      }
-      // 加入極微小差分隱私噪聲（保護原始幾何模板不被逆向還原）
-      const protectedVector = currentFeatures.map(val => val + (Math.random() - 0.5) * 0.002);
-      ownerTemplate = protectedVector;
-      localStorage.setItem('owner_biometric_vector', JSON.stringify(ownerTemplate));
-      enrollStatus.innerText = "✅ 已綁定本人特徵向量";
-      enrollStatus.style.color = "#00e676";
-      focusScore = 0;
-      livenessPassed = false;
-      alert("註冊成功！系統已在本機建立您的專屬眼周生物特徵向量。現在只有您本人看著螢幕才能解鎖！");
-    }
-
-    const faceMesh = new FaceMesh({
-      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+async function startCamera() {
+  if (state.stream) return;
+  try {
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      audio:false,
+      video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720}}
     });
-    faceMesh.setOptions({ maxNumFaces: 3, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    video.srcObject = state.stream;
+    await video.play();
+    state.mesh = new FaceMesh({locateFile:file=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+    state.mesh.setOptions({maxNumFaces:3,refineLandmarks:true,minDetectionConfidence:0.65,minTrackingConfidence:0.65});
+    state.mesh.onResults(onResults);
+    state.camera = new Camera(video,{onFrame:async()=>{if(state.mesh && video.readyState>=2) await state.mesh.send({image:video});},width:1280,height:720});
+    await state.camera.start();
+    setStatus('相機已啟動','#1d4ed8');
+  } catch (err) {
+    lock('無法啟動相機：請確認 HTTPS／localhost、瀏覽器權限及相機可用性。');
+    setStatus('相機啟動失敗','#991b1b');
+    $('camera-note').textContent = err.message || '相機權限或裝置錯誤';
+  }
+}
 
-    faceMesh.onResults((results) => {
-      const now = Date.now();
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
-
-      const faces = results.multiFaceLandmarks;
-      const count = faces ? faces.length : 0;
-
-      if (count === 0) {
-        alertMask.style.display = "none";
-        document.body.classList.remove("flash-challenge");
-        focusScore = Math.max(0, focusScore - dt * 150);
-        livenessPassed = false;
-        simScoreText.innerText = "--";
-        updateUI("未偵測到使用者", "#555");
-        return;
-      }
-
-      // 防禦 1：多人防偷窺偵測
-      if (count > 1) {
-        showAlert("偵測到背後偷窺！", "畫面出現第二雙眼睛，機密資料已強制上鎖");
-        focusScore = 0;
-        livenessPassed = false;
-        return;
-      }
-
-      const lm = faces[0];
-      currentFeatures = extractBiometricVector(lm);
-
-      if (!ownerTemplate) {
-        alertMask.style.display = "none";
-        updateUI("請先點擊「註冊本人特徵」", "#2979ff");
-        return;
-      }
-
-      // 防禦 2：1:1 個人生物特徵比對
-      const similarity = calculateSimilarity(ownerTemplate, currentFeatures);
-      simScoreText.innerText = `${similarity.toFixed(1)}%`;
-
-      // 若相似度低於 84%（陌生人拿起手機看），直接觸發警報鎖死！
-      if (similarity < 84) {
-        showAlert("⛔ 非授權使用者！", `生物特徵相似度僅 ${similarity.toFixed(1)}%，拒絕存取個人資料`);
-        focusScore = 0;
-        livenessPassed = false;
-        return;
-      }
-
-      alertMask.style.display = "none";
-
-      // 確認視線是否正對螢幕
-      const noseX = lm[1].x;
-      const headYaw = (noseX - lm[234].x) / (lm[454].x - lm[234].x + 1e-6);
-      const irisX = lm[468].x;
-      const eyeRatio = (irisX - lm[33].x) / (lm[133].x - lm[33].x + 1e-6);
-      const isLooking = (headYaw > 0.30 && headYaw < 0.70) && (eyeRatio > 0.35 && eyeRatio < 0.65);
-
-      // 計算瞳孔相對半徑（用於微光活體檢測）
-      const irisRadius = dist3D(lm[468], lm[469]) / (dist3D(lm[33], lm[133]) + 1e-6);
-
-      if (isLooking) {
-        focusScore = Math.min(100, focusScore + dt * 80);
-
-        // 防禦 3：在 75% ~ 95% 之間觸發「螢幕微光活體挑戰 (PLR / 微動驗證)」
-        if (focusScore >= 75 && focusScore < 95 && !livenessPassed) {
-          if (baselineIrisSize === 0) baselineIrisSize = irisRadius;
-          document.body.classList.add("flash-challenge"); // 發出螢幕亮光刺激
-          // 檢測光照刺激下，瞳孔比例或微動是否產生真實生理變化（非靜態照片）
-          if (Math.abs(irisRadius - baselineIrisSize) > 0.0015) {
-            livenessPassed = true;
-          }
-          updateUI("⚡ 正在進行活體微光驗證...", "#f57c00");
-        } else {
-          document.body.classList.remove("flash-challenge");
-          if (focusScore >= 95 && !livenessPassed) {
-            // 若完全無生理微變化（疑似拿靜態照片欺騙），卡在 90% 並發出警告
-            focusScore = 90;
-            showAlert("⚠️ 活體檢測失敗！", "未偵測到真實瞳孔/眼部生理反應，疑似靜態照片攻擊");
-            return;
-          }
-          updateUI("✅ 本人驗證通過（安全監控中）", "#2e7d32");
-        }
-      } else {
-        document.body.classList.remove("flash-challenge");
-        focusScore = Math.max(0, focusScore - dt * 200);
-        if (focusScore < 50) {
-          livenessPassed = false;
-          baselineIrisSize = 0;
-        }
-        updateUI("👀 視線移開（已自動上鎖）", "#ef6c00");
-      }
-    });
-
-    function showAlert(title, desc) {
-      alertMask.style.display = "flex";
-      alertTitle.innerText = title;
-      alertDesc.innerText = desc;
-      statusBadge.innerText = "⚠️ 安全警報觸發";
-      statusBadge.style.background = "#d32f2f";
-      secretContent.classList.add("blurred");
-    }
-
-    function updateUI(statusMsg, badgeColor) {
-      statusBadge.innerText = statusMsg;
-      statusBadge.style.background = badgeColor;
-
-      const pct = Math.round(focusScore);
-      progressFill.style.width = `${pct}%`;
-      progressPercent.innerText = `${pct}%`;
-
-      if (pct >= 100 && livenessPassed) {
-        secretContent.classList.remove("blurred");
-        lockIcon.innerText = "🔓 本人已解鎖";
-        lockIcon.style.color = "#00e676";
-        gazeHint.innerText = "持續守護中：移開視線或有人靠近即上鎖";
-      } else {
-        secretContent.classList.add("blurred");
-        lockIcon.innerText = "🔒 鎖定中";
-        lockIcon.style.color = "#ff9800";
-        gazeHint.innerText = ownerTemplate ? "請本人注視螢幕完成驗證" : "請先點擊上方「註冊本人特徵」";
-      }
-    }
-
-    const camera = new Camera(videoElement, {
-      onFrame: async () => { await faceMesh.send({ image: videoElement }); },
-      width: 640, height: 480, facingMode: "user"
-    });
-    camera.start();
-  </script>
+$('start-btn').addEventListener('click',startCamera);
+$('lock-btn').addEventListener('click',()=>{lock('使用者手動上鎖。');resetChecks();});
+$('enroll-btn').addEventListener('click',enrollOwner);
+window.addEventListener('pagehide',()=>{if(state.stream) state.stream.getTracks().forEach(t=>t.stop());});
+lock('尚未啟動相機。');
+if (!navigator.mediaDevices?.getUserMedia) setStatus('瀏覽器不支援相機 API','#991b1b');
+</script>
 </body>
 </html>
