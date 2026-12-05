@@ -3,96 +3,192 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>無接觸防偷窺智慧螢幕測試</title>
+  <title>無接觸防偷窺安全螢幕 v2</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
   <style>
-    body { font-family: sans-serif; text-align: center; background: #f4f4f9; margin: 0; padding: 15px; }
-    #video-box { width: 160px; height: 120px; border-radius: 8px; transform: scaleX(-1); border: 2px solid #333; }
-    .screen { max-width: 500px; margin: 15px auto; padding: 20px; background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); position: relative; }
-    .btn-group { display: flex; gap: 15px; margin-top: 20px; }
-    .btn { flex: 1; padding: 40px 10px; background: #e0e0e0; border-radius: 10px; font-size: 18px; font-weight: bold; }
-    .active { background: #00c853; color: white; }
-    #alert-mask { display: none; position: absolute; inset: 0; background: #d32f2f; color: white; border-radius: 12px; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #121212; color: #fff; margin: 0; padding: 16px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+    
+    /* 頂部迷你鏡頭監控區 */
+    .cam-header { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 460px; background: #1e1e1e; padding: 10px 14px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #333; }
+    #video-box { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; transform: scaleX(-1); border: 2px solid #4caf50; background: #000; }
+    .cam-info { flex: 1; text-align: left; }
+    .cam-info h4 { margin: 0 0 4px 0; font-size: 14px; color: #aaa; }
+    #status-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 13px; font-weight: bold; background: #333; color: #fff; }
+
+    /* 主互動安全卡片 */
+    .screen { width: 100%; max-width: 460px; background: #1e1e1e; border-radius: 16px; padding: 24px; position: relative; overflow: hidden; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    
+    /* 機密內容區（預設模糊上鎖） */
+    .secret-box { background: #262626; padding: 20px; border-radius: 12px; margin: 16px 0; transition: filter 0.2s ease; border: 1px solid #3a3a3a; }
+    .blurred { filter: blur(14px); user-select: none; pointer-events: none; }
+    .secret-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .secret-value { font-size: 22px; font-weight: bold; color: #4caf50; letter-spacing: 1px; margin-bottom: 14px; }
+    .secret-value:last-child { margin-bottom: 0; color: #fff; font-size: 18px; }
+
+    /* 自然注視解鎖進度條 */
+    .progress-wrapper { margin-top: 20px; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 13px; color: #bbb; margin-bottom: 6px; }
+    .progress-bar-bg { width: 100%; height: 10px; background: #333; border-radius: 5px; overflow: hidden; }
+    #progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #00c853, #69f0ae); transition: width 0.1s linear; }
+
+    /* 防偷窺全屏紅色警報遮罩 */
+    #alert-mask { display: none; position: absolute; inset: 0; background: rgba(211, 47, 47, 0.96); color: white; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 24px; z-index: 10; backdrop-filter: blur(8px); }
+    #alert-mask h2 { margin: 0 0 10px 0; font-size: 22px; }
+    #alert-mask p { margin: 0; font-size: 15px; line-height: 1.5; color: #ffcdd2; }
+
+    .guide { max-width: 460px; font-size: 13px; color: #888; line-height: 1.6; margin-top: 16px; background: #181818; padding: 12px 16px; border-radius: 10px; }
   </style>
 </head>
 <body>
-  <video id="video-box" playsinline></video>
+
+  <div class="cam-header">
+    <video id="video-box" playsinline></video>
+    <div class="cam-info">
+      <h4>資安感測器狀態 (臉部數：<span id="face-count">0</span>)</h4>
+      <span id="status-badge">正在啟動鏡頭...</span>
+    </div>
+  </div>
+
   <div class="screen">
+    <!-- 防偷窺紅色警報層 -->
     <div id="alert-mask">
-      <h2>⚠️ 偵測到偷窺者！</h2>
-      <p>畫面出現第二張臉，機密個資已自動隱藏</p>
+      <div style="font-size: 48px; margin-bottom: 10px;">🛡️</div>
+      <h2>偵測到背後偷窺！</h2>
+      <p>鏡頭偵測到第二雙眼睛正在注視螢幕<br>機密個資與餘額已自動上鎖隱藏</p>
     </div>
-    <p><strong>機密資料：</strong>帳號 A123***789 | 餘額 $58,400</p>
-    <div class="btn-group">
-      <div id="btn-left" class="btn">👈 看左邊<br>選項 A</div>
-      <div id="btn-right" class="btn">看右邊 👉<br>選項 B</div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-weight: bold; font-size: 16px;">個人行動帳戶明細</span>
+      <span id="lock-icon" style="font-size: 14px; color: #ff9800;">🔒 已上鎖</span>
     </div>
-    <p id="status" style="margin-top: 20px; color: #555;">狀態：啟動鏡頭中...</p>
-    <p id="result" style="font-weight: bold; color: #d84315;">閉眼 0.4 秒確認操作</p>
+
+    <!-- 機密資料區塊 -->
+    <div id="secret-content" class="secret-box blurred">
+      <div class="secret-label">可用帳戶總餘額</div>
+      <div class="secret-value">NT$ 128,500</div>
+      <div class="secret-label">身分證字號 / 綁定帳號</div>
+      <div class="secret-value">A129384756 (013-8829104)</div>
+    </div>
+
+    <!-- 自然注視解鎖進度條 -->
+    <div class="progress-wrapper">
+      <div class="progress-label">
+        <span id="gaze-hint">請自然看著螢幕中央解鎖</span>
+        <span id="progress-percent">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div id="progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="guide">
+    <strong>💡 操作測試指南（免動手、眼睛不吃力）：</strong><br>
+    1. <strong>自然注視解鎖：</strong>不用刻意轉眼珠，只要自然看著螢幕 1.2 秒，進度條滿格即自動顯示機密資料。<br>
+    2. <strong>視線移開自動上鎖：</strong>頭轉開或眼睛不看螢幕，0.5 秒內自動重新模糊上鎖。<br>
+    3. <strong>防偷窺測試：</strong>請另一位朋友湊到鏡頭前看螢幕，畫面會瞬間變紅遮蔽資料。
   </div>
 
   <script>
     const videoElement = document.getElementById('video-box');
     const alertMask = document.getElementById('alert-mask');
-    const btnLeft = document.getElementById('btn-left');
-    const btnRight = document.getElementById('btn-right');
-    const statusText = document.getElementById('status');
-    const resultText = document.getElementById('result');
+    const secretContent = document.getElementById('secret-content');
+    const statusBadge = document.getElementById('status-badge');
+    const faceCountText = document.getElementById('face-count');
+    const lockIcon = document.getElementById('lock-icon');
+    const gazeHint = document.getElementById('gaze-hint');
+    const progressFill = document.getElementById('progress-fill');
+    const progressPercent = document.getElementById('progress-percent');
 
-    let selected = "NONE";
-    let blinkStart = 0;
+    let focusScore = 0; // 0 到 100 的注視累積分數
+    let lastTime = Date.now();
 
-    function dist(p1, p2) {
-      return Math.hypot(p1.x - p2.x, p1.y - p2.y);
-    }
+    const faceMesh = new FaceMesh({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+    });
 
-    const faceMesh = new FaceMesh({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}` });
-    faceMesh.setOptions({ maxNumFaces: 3, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    faceMesh.setOptions({
+      maxNumFaces: 3,
+      refineLandmarks: true,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
 
     faceMesh.onResults((results) => {
+      const now = Date.now();
+      const dt = (now - lastTime) / 1000; // 經過秒數
+      lastTime = now;
+
       const faces = results.multiFaceLandmarks;
-      if (!faces || faces.length === 0) {
+      const count = faces ? faces.length : 0;
+      faceCountText.innerText = count;
+
+      // 狀況 1：沒偵測到人（離開螢幕）
+      if (count === 0) {
         alertMask.style.display = "none";
-        statusText.innerText = "狀態：未偵測到使用者";
+        focusScore = Math.max(0, focusScore - dt * 150); // 快速歸零上鎖
+        updateUI("未偵測到使用者", "#555");
         return;
       }
-      if (faces.length > 1) {
-        alertMask.style.display = "flex"; // 偵測到第二張臉，啟動防偷窺遮罩
+
+      // 狀況 2：偵測到 2 張臉以上（防偷窺啟動！）
+      if (count > 1) {
+        alertMask.style.display = "flex";
+        focusScore = 0; // 強制重置安全狀態
+        updateUI("⚠️ 警報：偵測到偷窺者", "#d32f2f");
         return;
       }
+
+      // 狀況 3：只有本人 1 張臉
       alertMask.style.display = "none";
       const lm = faces[0];
 
-      // 判斷視線左右（因手機前鏡頭鏡像，方向與螢幕一致）
+      // 結合「頭部是否正對螢幕」與「眼神是否看向前方」
+      // 1. 頭部水平偏轉判斷（鼻尖 lm[1] 相對於左右臉頰 lm[234], lm[454] 的比例）
+      const noseX = lm[1].x;
+      const leftCheekX = lm[234].x;
+      const rightCheekX = lm[454].x;
+      const headYawRatio = (noseX - leftCheekX) / (rightCheekX - leftCheekX + 1e-6);
+
+      // 2. 瞳孔水平位置（放寬容錯區間 0.35 ~ 0.65，讓自然直視就能觸發）
       const irisX = lm[468].x;
-      const ratio = (irisX - lm[33].x) / (lm[133].x - lm[33].x + 1e-6);
+      const eyeRatio = (irisX - lm[33].x) / (lm[133].x - lm[33].x + 1e-6);
 
-      btnLeft.classList.remove("active");
-      btnRight.classList.remove("active");
+      const isLookingAtScreen = (headYawRatio > 0.30 && headYawRatio < 0.70) && (eyeRatio > 0.35 && eyeRatio < 0.65);
 
-      if (ratio > 0.58) {
-        selected = "選項 A";
-        btnLeft.classList.add("active");
-      } else if (ratio < 0.42) {
-        selected = "選項 B";
-        btnRight.classList.add("active");
+      if (isLookingAtScreen) {
+        // 正在看螢幕：約 1.2 秒累積滿 100%
+        focusScore = Math.min(100, focusScore + dt * 85);
+        updateUI("✅ 本人專注中（安全）", "#2e7d32");
       } else {
-        selected = "中間（無選擇）";
-      }
-      statusText.innerText = `目前視線：${selected}`;
-
-      // 判斷閉眼 0.4 秒確認
-      const ear = dist(lm[159], lm[145]) / (dist(lm[33], lm[133]) + 1e-6);
-      if (ear < 0.18) {
-        if (blinkStart === 0) blinkStart = Date.now();
-        else if (Date.now() - blinkStart > 400 && selected !== "中間（無選擇）") {
-          resultText.innerText = `✅ 已確認執行：${selected}`;
-        }
-      } else {
-        blinkStart = 0;
+        // 視線移開或轉頭：約 0.5 秒快速降為 0 重新上鎖
+        focusScore = Math.max(0, focusScore - dt * 200);
+        updateUI("👀 視線已移開（自動鎖定中）", "#ef6c00");
       }
     });
+
+    function updateUI(statusMsg, badgeColor) {
+      statusBadge.innerText = statusMsg;
+      statusBadge.style.background = badgeColor;
+
+      const pct = Math.round(focusScore);
+      progressFill.style.width = `${pct}%`;
+      progressPercent.innerText = `${pct}%`;
+
+      if (pct >= 100) {
+        secretContent.classList.remove("blurred");
+        lockIcon.innerText = "🔓 已安全解鎖";
+        lockIcon.style.color = "#4caf50";
+        gazeHint.innerText = "持續注視中，移開視線將自動上鎖";
+      } else {
+        secretContent.classList.add("blurred");
+        lockIcon.innerText = "🔒 已上鎖";
+        lockIcon.style.color = "#ff9800";
+        gazeHint.innerText = "請自然看著螢幕中央解鎖";
+      }
+    }
 
     const camera = new Camera(videoElement, {
       onFrame: async () => { await faceMesh.send({ image: videoElement }); },
